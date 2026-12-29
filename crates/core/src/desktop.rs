@@ -13,7 +13,7 @@ pub struct Icon {
 /// whose coordinates changed. Empty or duplicate names in either list are skipped so
 /// ambiguous items are never moved to the wrong spot.
 pub fn moved<'a>(saved: &'a [Icon], current: &[Icon]) -> Vec<(&'a str, i32, i32)> {
-    let unique = |items: &[Icon]| {
+    fn unique(items: &[Icon]) -> HashMap<&str, Option<(i32, i32)>> {
         let mut map: HashMap<&str, Option<(i32, i32)>> = HashMap::new();
         for item in items {
             if item.name.is_empty() {
@@ -22,7 +22,7 @@ pub fn moved<'a>(saved: &'a [Icon], current: &[Icon]) -> Vec<(&'a str, i32, i32)
             map.entry(&item.name).and_modify(|v| *v = None).or_insert(Some((item.x, item.y)));
         }
         map
-    };
+    }
     let saved_map = unique(saved);
     let current_map = unique(current);
     saved

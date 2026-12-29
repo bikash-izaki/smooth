@@ -1,6 +1,6 @@
 //! Reading and restoring desktop icon positions through Explorer's `IFolderView`.
 use smooth_core::desktop::{self, Icon};
-use std::ffi::{c_void, CStr};
+use std::ffi::{c_char, c_void, CStr};
 use std::time::{Duration, Instant};
 use windows::core::{Interface, Result};
 use windows::Win32::Foundation::POINT;
@@ -84,14 +84,13 @@ fn strret_to_string(strret: &mut STRRET, pidl: *const ITEMIDLIST) -> Option<Stri
             }
             t if t == STRRET_CSTR.0 as u32 => {
                 let bytes = &strret.Anonymous.cStr;
-                let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
-                CStr::from_bytes_with_nul(&bytes[..=end.min(bytes.len() - 1)]).ok().map(|c| c.to_string_lossy().into_owned()).or_else(|| Some(String::from_utf8_lossy(&bytes[..end]).into_owned()))
+                Some(CStr::from_bytes_until_nul(bytes).map_or_else(|_| String::from_utf8_lossy(bytes).into_owned(), |c| c.to_string_lossy().into_owned()))
             }
             t if t == STRRET_OFFSET.0 as u32 => {
                 if pidl.is_null() {
                     return None;
                 }
-                let p = (pidl as *const u8).add(strret.Anonymous.uOffset as usize) as *const i8;
+                let p = (pidl as *const u8).add(strret.Anonymous.uOffset as usize) as *const c_char;
                 Some(CStr::from_ptr(p).to_string_lossy().into_owned())
             }
             _ => None,
@@ -100,7 +99,8 @@ fn strret_to_string(strret: &mut STRRET, pidl: *const ITEMIDLIST) -> Option<Stri
 }
 
 fn item_name(folder: &IShellFolder, pidl: *const ITEMIDLIST) -> Option<String> {
-    let mut strret = unsafe { folder.GetDisplayNameOf(pidl, SHGDN_FORPARSING) }.ok()?;
+    let mut strret = STRRET::default();
+    unsafe { folder.GetDisplayNameOf(pidl, SHGDN_FORPARSING, &mut strret) }.ok()?;
     strret_to_string(&mut strret, pidl)
 }
 
