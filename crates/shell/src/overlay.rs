@@ -191,6 +191,7 @@ pub struct Overlay {
     thumbs_at: Option<Instant>,
     thumbs_for: Vec<(isize, Rect)>,
     strip: Option<Strip>,
+    strip_spec: Option<(bool, i32)>,
     strip_at: Option<Instant>,
     strip_tries: u8,
     pub bar: Vec<(Island, Surface)>,
@@ -278,6 +279,7 @@ impl Overlay {
             thumbs_at: None,
             thumbs_for: vec![],
             strip: None,
+            strip_spec: None,
             strip_at: None,
             strip_tries: 0,
             bar: vec![],
@@ -366,14 +368,24 @@ impl Overlay {
         done.and(self.touch.tint(Self::glow(st)))
     }
 
+    /// Whether the reserved strip on this monitor would change.
+    pub fn strip_changes(&self, st: &State, on: bool) -> bool {
+        let want = on.then(|| (st.cfg.bar.edge == Edge::Top, (layout::strip(st) * self.scale).round() as i32));
+        self.strip_spec != want
+    }
     /// Keep maximised windows off the bar.
     pub fn reserve(&mut self, st: &State, on: bool) {
         if !on {
             self.forget_strip();
             return;
         }
+        let top = st.cfg.bar.edge == Edge::Top;
         let height = (layout::strip(st) * self.scale).round() as i32;
-        self.strip.get_or_insert_with(|| Strip::new(self.show, win::STRIP)).set(&self.m, st.cfg.bar.edge == Edge::Top, height);
+        if self.strip.is_some() && self.strip_spec == Some((top, height)) {
+            return;
+        }
+        self.strip.get_or_insert_with(|| Strip::new(self.show, win::STRIP)).set(&self.m, top, height);
+        self.strip_spec = Some((top, height));
         self.strip_at = Some(Instant::now());
     }
     /// Reserve the strip again if Explorer dropped it from this screen's work area. As a new one, since the old one may still
@@ -400,6 +412,7 @@ impl Overlay {
     }
     pub fn forget_strip(&mut self) {
         self.strip = None;
+        self.strip_spec = None;
         self.strip_at = None;
         self.strip_tries = 0;
     }

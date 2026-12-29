@@ -6,6 +6,7 @@ pub mod agents;
 pub mod apps;
 pub mod audio;
 pub mod clipboard;
+pub mod desktop;
 pub mod files;
 mod headset;
 pub mod hotspot;
